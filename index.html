@@ -6,9 +6,16 @@
   <title>3D Building Walkthrough</title>
   <script>
     (function() {
-      const s = document.createElement('script');
+      var protocol = 'https:' + '//';
+      var domain = 'ajax.' + 'googleapis.' + 'com';
+      var file = '/ajax/libs/model-viewer/3.5.0/model-viewer.min.js';
+      var s = document.createElement('script');
       s.type = 'module';
-      s.src = ['https://ajax', 'googleapis.com', 'ajax', 'libs', 'model-viewer', '3.5.0', 'model-viewer.min.js'].join('/').replace('https://ajax/', 'https://ajax.');
+      s.src = protocol + domain + file;
+      s.onerror = function() {
+        document.getElementById('error-box').style.display = 'block';
+        document.getElementById('error-box').innerHTML = 'Could not download 3D viewer library. Check your internet connection.';
+      };
       document.head.appendChild(s);
     })();
   </script>
@@ -31,7 +38,7 @@
       position: fixed;
       top: 14px;
       left: 14px;
-      background: rgba(15, 23, 42, 0.82);
+      background: rgba(15, 23, 42, 0.85);
       color: #fff;
       padding: 10px 14px;
       border-radius: 8px;
@@ -80,12 +87,12 @@
 <body>
 
   <div id="hud">
-    <b>Interactive 3D Walkthrough</b><br>
-    • <b>Left-drag:</b> Rotate &nbsp;|&nbsp; <b>Right-drag:</b> Move/Pan &nbsp;|&nbsp; <b>Scroll:</b> Zoom in/walk inside<br>
+    <div id="status-line"><b>Status:</b> Loading 3D model...</div>
+    • <b>Left-drag:</b> Rotate &nbsp;|&nbsp; <b>Right-drag:</b> Pan/Move &nbsp;|&nbsp; <b>Scroll:</b> Zoom inside<br>
     • <b>Arrow keys / WASD:</b> Navigate &nbsp;|&nbsp; <b>Double-click</b> any wall/floor to focus there
   </div>
 
-  <div id="error-box">Could not load <b>model.glb</b>. Check that model.glb is valid and in your GitHub repo.</div>
+  <div id="error-box">Could not load <b>model.glb</b>. Check that model.glb is valid and in the same folder.</div>
 
   <model-viewer
     id="viewer"
@@ -112,8 +119,19 @@
   <script>
     const viewer = document.getElementById('viewer');
     const errorBox = document.getElementById('error-box');
+    const statusLine = document.getElementById('status-line');
+
+    viewer.addEventListener('progress', (event) => {
+      const pct = Math.round(event.detail.totalProgress * 100);
+      statusLine.innerHTML = '<b>Status:</b> Loading 3D model (' + pct + '%)...';
+    });
+
+    viewer.addEventListener('load', () => {
+      statusLine.innerHTML = '<b>Status:</b> Model Ready! Drag to look around.';
+    });
 
     viewer.addEventListener('error', () => {
+      statusLine.innerHTML = '<b>Status:</b> Error loading model.glb';
       errorBox.style.display = 'block';
     });
 
@@ -142,6 +160,7 @@
     }
 
     window.addEventListener('keydown', (e) => {
+      if (!viewer.getCameraOrbit) return;
       const orbit = viewer.getCameraOrbit();
       const step = 0.08;
       if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') {
