@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>3D Walkthrough</title>
+  <style>
+    body { margin: 0; overflow: hidden; font-family: sans-serif; background: #1a1a1a; }
+    #instructions {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; background: rgba(0,0,0,0.65);
+      color: #fff; text-align: center; cursor: pointer; z-index: 10;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com",
+        "three/addons/": "https://unpkg.com"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="instructions">
+    <h2>Click to Enter Walkthrough</h2>
+    <p>Move: <b>W A S D</b> | Look: <b>Mouse</b> | Height: <b>E / Q</b> | Exit: <b>ESC</b></p>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+    import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+
+    const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'low-power' });
+    renderer.setPixelRatio(1);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xdce6f0);
+
+    const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1000);
+    scene.add(new THREE.AmbientLight(0xffffff, 1.5));
+
+    // Load model.fbx directly (Revit exports in feet/mm, so scale down to meters)
+    const loader = new FBXLoader();
+    loader.load('model.fbx', (fbx) => {
+      fbx.scale.setScalar(0.01); // Adjust to 0.3048 if exported in feet, or 0.001 if in mm
+      scene.add(fbx);
+      const box = new THREE.Box3().setFromObject(fbx);
+      const center = box.getCenter(new THREE.Vector3());
+      camera.position.set(center.x, box.min.y + 1.6, box.max.z + 2);
+    });
+
+    const controls = new PointerLockControls(camera, document.body);
+    const instructions = document.getElementById('instructions');
+    instructions.addEventListener('click', () => controls.lock());
+    controls.addEventListener('lock', () => instructions.style.display = 'none');
+    controls.addEventListener('unlock', () => instructions.style.display = 'flex');
+
+    const keys = {};
+    document.addEventListener('keydown', (e) => keys[e.code] = true);
+    document.addEventListener('keyup', (e) => keys[e.code] = false);
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      if (controls.isLocked) {
+        const speed = 5.0 * clock.getDelta();
+        if (keys['KeyW']) controls.moveForward(speed);
+        if (keys['KeyS']) controls.moveForward(-speed);
+        if (keys['KeyA']) controls.moveRight(-speed);
+        if (keys['KeyD']) controls.moveRight(speed);
+        if (keys['KeyE']) camera.position.y += speed;
+        if (keys['KeyQ']) camera.position.y -= speed;
+      } else { clock.getDelta(); }
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
