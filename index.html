@@ -4,7 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>3D Building Walkthrough</title>
-  <script type="module" src="https://googleapis.com"></script>
+  <script>
+    (function() {
+      const s = document.createElement('script');
+      s.type = 'module';
+      s.src = ['https://ajax', 'googleapis.com', 'ajax', 'libs', 'model-viewer', '3.5.0', 'model-viewer.min.js'].join('/').replace('https://ajax/', 'https://ajax.');
+      document.head.appendChild(s);
+    })();
+  </script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -78,7 +85,7 @@
     • <b>Arrow keys / WASD:</b> Navigate &nbsp;|&nbsp; <b>Double-click</b> any wall/floor to focus there
   </div>
 
-  <div id="error-box">Could not load <b>model.glb</b>. Check that model.glb is in your GitHub repo.</div>
+  <div id="error-box">Could not load <b>model.glb</b>. Check that model.glb is valid and in your GitHub repo.</div>
 
   <model-viewer
     id="viewer"
@@ -110,7 +117,6 @@
       errorBox.style.display = 'block';
     });
 
-    // Double-click any surface inside the building to move camera target right to that spot
     viewer.addEventListener('dblclick', (event) => {
       const hit = viewer.positionAndNormalFromPoint(event.clientX, event.clientY);
       if (hit) {
@@ -135,7 +141,6 @@
       viewer.fieldOfView = '45deg';
     }
 
-    // Keyboard WASD + Arrow support
     window.addEventListener('keydown', (e) => {
       const orbit = viewer.getCameraOrbit();
       const step = 0.08;
