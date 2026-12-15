@@ -48,13 +48,12 @@
     import { DRACOLoader } from 'https://esm.sh';
     import { FBXLoader } from 'https://esm.sh';
 
-    // CHANGE THIS to 'model.fbx' if you uploaded an FBX file
+    // CHANGE THIS to match your exact filename on GitHub (e.g., 'model.fbx' or 'model.glb')
     const MODEL_FILE = 'model.glb';
 
     const statusEl = document.getElementById('status');
     const instructions = document.getElementById('instructions');
 
-    // Simple click to dismiss overlay (no PointerLock issues)
     instructions.addEventListener('click', () => {
       instructions.style.display = 'none';
     });
@@ -87,7 +86,7 @@
       const center = box.getCenter(new THREE.Vector3());
       camera.position.set(center.x, box.min.y + 1.6, box.max.z + 3);
       camera.lookAt(center.x, box.min.y + 1.6, center.z);
-      statusEl.textContent = `Loaded: ${MODEL_FILE} (Drag mouse to look, WASD or buttons to walk)`;
+      statusEl.textContent = `Loaded: ${MODEL_FILE} — Drag mouse to look, WASD or buttons to walk`;
     }
 
     statusEl.textContent = `Loading ${MODEL_FILE}...`;
@@ -113,7 +112,6 @@
       );
     }
 
-    // Smooth click-and-drag look (works on every PC & browser)
     let isDragging = false, prevX = 0, prevY = 0;
     const euler = new THREE.Euler(0, 0, 0, 'YXZ');
     renderer.domElement.addEventListener('pointerdown', (e) => {
@@ -130,7 +128,6 @@
       prevX = e.clientX; prevY = e.clientY;
     });
 
-    // Keyboard & On-screen Button movement
     const keys = {};
     window.addEventListener('keydown', (e) => keys[e.code] = true);
     window.addEventListener('keyup', (e) => keys[e.code] = false);
