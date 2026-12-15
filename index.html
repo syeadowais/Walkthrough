@@ -46,11 +46,8 @@
     import * as THREE from 'https://esm.sh';
     import { GLTFLoader } from 'https://esm.sh';
     import { DRACOLoader } from 'https://esm.sh';
-    import { FBXLoader } from 'https://esm.sh';
 
-    // CHANGE THIS to match your exact filename on GitHub (e.g., 'model.fbx' or 'model.glb')
     const MODEL_FILE = 'model.glb';
-
     const statusEl = document.getElementById('status');
     const instructions = document.getElementById('instructions');
 
@@ -91,26 +88,17 @@
 
     statusEl.textContent = `Loading ${MODEL_FILE}...`;
 
-    if (MODEL_FILE.toLowerCase().endsWith('.fbx')) {
-      const fbxLoader = new FBXLoader();
-      fbxLoader.load(
-        MODEL_FILE,
-        (fbx) => { scene.add(fbx); centerModel(fbx); },
-        (xhr) => { if (xhr.total) statusEl.textContent = `Loading: ${Math.round((xhr.loaded / xhr.total) * 100)}%`; },
-        (err) => { statusEl.textContent = `Error: Could not find ${MODEL_FILE} in GitHub repo!`; console.error(err); }
-      );
-    } else {
-      const dracoLoader = new DRACOLoader();
-      dracoLoader.setDecoderPath('https://gstatic.com');
-      const gltfLoader = new GLTFLoader();
-      gltfLoader.setDRACOLoader(dracoLoader);
-      gltfLoader.load(
-        MODEL_FILE,
-        (gltf) => { scene.add(gltf.scene); centerModel(gltf.scene); },
-        (xhr) => { if (xhr.total) statusEl.textContent = `Loading: ${Math.round((xhr.loaded / xhr.total) * 100)}%`; },
-        (err) => { statusEl.textContent = `Error: Could not find ${MODEL_FILE} in GitHub repo!`; console.error(err); }
-      );
-    }
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath('https://gstatic.com');
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.setDRACOLoader(dracoLoader);
+
+    gltfLoader.load(
+      MODEL_FILE,
+      (gltf) => { scene.add(gltf.scene); centerModel(gltf.scene); },
+      (xhr) => { if (xhr.total) statusEl.textContent = `Loading: ${Math.round((xhr.loaded / xhr.total) * 100)}%`; },
+      (err) => { statusEl.textContent = `Error loading ${MODEL_FILE} — check console`; console.error(err); }
+    );
 
     let isDragging = false, prevX = 0, prevY = 0;
     const euler = new THREE.Euler(0, 0, 0, 'YXZ');
