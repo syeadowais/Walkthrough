@@ -26,6 +26,9 @@
     }
     button:active { background: #3b82f6; }
   </style>
+  <script src="https://jsdelivr.net"></script>
+  <script src="https://jsdelivr.net"></script>
+  <script src="https://jsdelivr.net"></script>
 </head>
 <body>
   <div id="status">Starting 3D engine...</div>
@@ -42,11 +45,7 @@
     <button id="btn-right">Right</button>
   </div>
 
-  <script type="module">
-    import * as THREE from 'https://esm.sh';
-    import { GLTFLoader } from 'https://esm.sh';
-    import { DRACOLoader } from 'https://esm.sh';
-
+  <script>
     const MODEL_FILE = 'model.glb';
     const statusEl = document.getElementById('status');
     const instructions = document.getElementById('instructions');
@@ -54,6 +53,11 @@
     instructions.addEventListener('click', () => {
       instructions.style.display = 'none';
     });
+
+    if (typeof THREE === 'undefined') {
+      statusEl.textContent = 'Error: 3D library failed to download. Check internet connection.';
+      throw new Error('THREE not loaded');
+    }
 
     const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'low-power' });
     renderer.setPixelRatio(1);
@@ -66,7 +70,7 @@
     const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1000);
     camera.position.set(0, 1.6, 5);
 
-    scene.add(new THREE.AmbientLight(0xffffff, 1.5));
+    scene.add(new THREE.AmbientLight(0xffffff, 1.4));
     const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);
     dirLight.position.set(10, 20, 10);
     scene.add(dirLight);
@@ -83,30 +87,40 @@
       const center = box.getCenter(new THREE.Vector3());
       camera.position.set(center.x, box.min.y + 1.6, box.max.z + 3);
       camera.lookAt(center.x, box.min.y + 1.6, center.z);
-      statusEl.textContent = `Loaded: ${MODEL_FILE} — Drag mouse to look, WASD or buttons to walk`;
+      statusEl.textContent = 'Loaded: ' + MODEL_FILE + ' — Drag mouse to look, WASD or buttons to walk';
     }
 
-    statusEl.textContent = `Loading ${MODEL_FILE}...`;
+    statusEl.textContent = 'Loading ' + MODEL_FILE + '...';
 
-    const dracoLoader = new DRACOLoader();
-    dracoLoader.setDecoderPath('https://gstatic.com');
-    const gltfLoader = new GLTFLoader();
-    gltfLoader.setDRACOLoader(dracoLoader);
+    const dracoLoader = new THREE.DRACOLoader();
+    dracoLoader.setDecoderPath('https://jsdelivr.net');
+    const loader = new THREE.GLTFLoader();
+    loader.setDRACOLoader(dracoLoader);
 
-    gltfLoader.load(
+    loader.load(
       MODEL_FILE,
-      (gltf) => { scene.add(gltf.scene); centerModel(gltf.scene); },
-      (xhr) => { if (xhr.total) statusEl.textContent = `Loading: ${Math.round((xhr.loaded / xhr.total) * 100)}%`; },
-      (err) => { statusEl.textContent = `Error loading ${MODEL_FILE} — check console`; console.error(err); }
+      function (gltf) {
+        scene.add(gltf.scene);
+        centerModel(gltf.scene);
+      },
+      function (xhr) {
+        if (xhr.total) {
+          statusEl.textContent = 'Loading: ' + Math.round((xhr.loaded / xhr.total) * 100) + '%';
+        }
+      },
+      function (err) {
+        statusEl.textContent = 'Error loading ' + MODEL_FILE + ' — see browser console';
+        console.error(err);
+      }
     );
 
     let isDragging = false, prevX = 0, prevY = 0;
     const euler = new THREE.Euler(0, 0, 0, 'YXZ');
-    renderer.domElement.addEventListener('pointerdown', (e) => {
+    renderer.domElement.addEventListener('pointerdown', function (e) {
       isDragging = true; prevX = e.clientX; prevY = e.clientY;
     });
-    window.addEventListener('pointerup', () => isDragging = false);
-    window.addEventListener('pointermove', (e) => {
+    window.addEventListener('pointerup', function () { isDragging = false; });
+    window.addEventListener('pointermove', function (e) {
       if (!isDragging) return;
       euler.setFromQuaternion(camera.quaternion);
       euler.y -= (e.clientX - prevX) * 0.005;
@@ -117,21 +131,21 @@
     });
 
     const keys = {};
-    window.addEventListener('keydown', (e) => keys[e.code] = true);
-    window.addEventListener('keyup', (e) => keys[e.code] = false);
+    window.addEventListener('keydown', function (e) { keys[e.code] = true; });
+    window.addEventListener('keyup', function (e) { keys[e.code] = false; });
 
     function bindBtn(id, code) {
       const btn = document.getElementById(id);
-      btn.addEventListener('pointerdown', () => keys[code] = true);
-      btn.addEventListener('pointerup', () => keys[code] = false);
-      btn.addEventListener('pointerleave', () => keys[code] = false);
+      btn.addEventListener('pointerdown', function () { keys[code] = true; });
+      btn.addEventListener('pointerup', function () { keys[code] = false; });
+      btn.addEventListener('pointerleave', function () { keys[code] = false; });
     }
     bindBtn('btn-fwd', 'KeyW');
     bindBtn('btn-back', 'KeyS');
     bindBtn('btn-left', 'KeyA');
     bindBtn('btn-right', 'KeyD');
 
-    window.addEventListener('resize', () => {
+    window.addEventListener('resize', function () {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
