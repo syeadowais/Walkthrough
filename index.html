@@ -2,14 +2,29 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>3D Walkthrough</title>
   <style>
-    body { margin: 0; overflow: hidden; font-family: sans-serif; background: #1a1a1a; }
+    body { margin: 0; overflow: hidden; font-family: sans-serif; background: #1e242b; }
     #instructions {
       position: absolute; inset: 0; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; background: rgba(0,0,0,0.65);
-      color: #fff; text-align: center; cursor: pointer; z-index: 10;
+      align-items: center; justify-content: center; background: rgba(0,0,0,0.75);
+      color: #fff; text-align: center; cursor: pointer; z-index: 10; padding: 20px;
     }
+    #status {
+      position: absolute; top: 12px; left: 12px; color: #fff;
+      background: rgba(0,0,0,0.65); padding: 8px 12px; border-radius: 6px;
+      font-size: 13px; z-index: 20;
+    }
+    #controls-bar {
+      position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 8px; z-index: 20;
+    }
+    button {
+      background: rgba(0,0,0,0.7); color: #fff; border: 1px solid #555;
+      padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 14px;
+    }
+    button:active { background: #3b82f6; }
   </style>
   <script type="importmap">
     {
@@ -21,16 +36,36 @@
   </script>
 </head>
 <body>
+  <div id="status">Loading 3D engine...</div>
+
   <div id="instructions">
-    <h2>Click to Enter Walkthrough</h2>
-    <p>Move: <b>W A S D</b> | Look: <b>Mouse</b> | Height: <b>E / Q</b> | Exit: <b>ESC</b></p>
+    <h2>Click Anywhere to Walk</h2>
+    <p>Move: <b>W A S D</b> or <b>Arrow Keys</b> &nbsp;|&nbsp; Look: <b>Mouse</b> &nbsp;|&nbsp; Up/Down: <b>E / Q</b> &nbsp;|&nbsp; Exit: <b>ESC</b></p>
+    <p style="font-size:13px; color:#ccc;">(Or click "Hide Overlay" below to drag with mouse & use buttons)</p>
+  </div>
+
+  <div id="controls-bar">
+    <button id="btn-fwd">Forward (W)</button>
+    <button id="btn-back">Back (S)</button>
+    <button id="btn-left">Left (A)</button>
+    <button id="btn-right">Right (D)</button>
+    <button id="btn-hide">Hide Overlay</button>
   </div>
 
   <script type="module">
     import * as THREE from 'three';
     import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
     import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 
+    // CHANGE THIS to 'model.fbx' if your file is .fbx
+    const MODEL_FILE = 'model.glb';
+
+    const statusEl = document.getElementById('status');
+    const instructions = document.getElementById('instructions');
+
+    // Low-end PC optimized renderer
     const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'low-power' });
     renderer.setPixelRatio(1);
     renderer.setSize(window.innerWidth, window.innerHeight);
@@ -40,40 +75,120 @@
     scene.background = new THREE.Color(0xdce6f0);
 
     const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1000);
-    scene.add(new THREE.AmbientLight(0xffffff, 1.5));
+    camera.position.set(0, 1.6, 5);
 
-    // Load model.fbx directly (Revit exports in feet/mm, so scale down to meters)
-    const loader = new FBXLoader();
-    loader.load('model.fbx', (fbx) => {
-      fbx.scale.setScalar(0.01); // Adjust to 0.3048 if exported in feet, or 0.001 if in mm
-      scene.add(fbx);
-      const box = new THREE.Box3().setFromObject(fbx);
+    scene.add(new THREE.AmbientLight(0xffffff, 1.5));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);
+    dirLight.position.set(10, 20, 10);
+    scene.add(dirLight);
+
+    // Add a subtle grid floor so you always have visual reference
+    scene.add(new THREE.GridHelper(50, 50, 0x888888, 0xcccccc));
+
+    function centerModel(obj) {
+      const box = new THREE.Box3().setFromObject(obj);
+      const size = box.getSize(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z);
+      // Auto-scale huge Revit exports (e.g., mm or cm) down to reasonable meters
+      if (maxDim > 200) {
+        obj.scale.multiplyScalar(20 / maxDim);
+        box.setFromObject(obj);
+      }
       const center = box.getCenter(new THREE.Vector3());
-      camera.position.set(center.x, box.min.y + 1.6, box.max.z + 2);
+      camera.position.set(center.x, box.min.y + 1.6, box.max.z + 3);
+      camera.lookAt(center.x, box.min.y + 1.6, center.z);
+      statusEl.textContent = `Loaded: ${MODEL_FILE} (Ready)`;
+    }
+
+    statusEl.textContent = `Loading ${MODEL_FILE}...`;
+
+    if (MODEL_FILE.toLowerCase().endsWith('.fbx')) {
+      const fbxLoader = new FBXLoader();
+      fbxLoader.load(
+        MODEL_FILE,
+        (fbx) => { scene.add(fbx); centerModel(fbx); },
+        (xhr) => { if (xhr.total) statusEl.textContent = `Loading: ${Math.round((xhr.loaded / xhr.total) * 100)}%`; },
+        (err) => { statusEl.textContent = `Error loading ${MODEL_FILE} — check filename on GitHub!`; console.error(err); }
+      );
+    } else {
+      const dracoLoader = new DRACOLoader();
+      dracoLoader.setDecoderPath('https://gstatic.com');
+      const gltfLoader = new GLTFLoader();
+      gltfLoader.setDRACOLoader(dracoLoader);
+      gltfLoader.load(
+        MODEL_FILE,
+        (gltf) => { scene.add(gltf.scene); centerModel(gltf.scene); },
+        (xhr) => { if (xhr.total) statusEl.textContent = `Loading: ${Math.round((xhr.loaded / xhr.total) * 100)}%`; },
+        (err) => { statusEl.textContent = `Error loading ${MODEL_FILE} — check filename on GitHub!`; console.error(err); }
+      );
+    }
+
+    // PointerLock + Fallback Drag Look
+    const controls = new PointerLockControls(camera, document.body);
+    instructions.addEventListener('click', () => {
+      instructions.style.display = 'none';
+      try { controls.lock(); } catch (e) {}
+    });
+    document.getElementById('btn-hide').addEventListener('click', (e) => {
+      e.stopPropagation();
+      instructions.style.display = 'none';
+    });
+    controls.addEventListener('unlock', () => {
+      instructions.style.display = 'flex';
     });
 
-    const controls = new PointerLockControls(camera, document.body);
-    const instructions = document.getElementById('instructions');
-    instructions.addEventListener('click', () => controls.lock());
-    controls.addEventListener('lock', () => instructions.style.display = 'none');
-    controls.addEventListener('unlock', () => instructions.style.display = 'flex');
+    // Fallback mouse drag look (works even when PointerLock is blocked)
+    let isDragging = false, prevX = 0, prevY = 0;
+    const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+    document.addEventListener('mousedown', (e) => {
+      if (!controls.isLocked && e.target.tagName !== 'BUTTON') {
+        isDragging = true; prevX = e.clientX; prevY = e.clientY;
+      }
+    });
+    document.addEventListener('mouseup', () => isDragging = false);
+    document.addEventListener('mousemove', (e) => {
+      if (isDragging && !controls.isLocked) {
+        euler.setFromQuaternion(camera.quaternion);
+        euler.y -= (e.clientX - prevX) * 0.004;
+        euler.x -= (e.clientY - prevY) * 0.004;
+        euler.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, euler.x));
+        camera.quaternion.setFromEuler(euler);
+        prevX = e.clientX; prevY = e.clientY;
+      }
+    });
 
+    // Keyboard & Button movement
     const keys = {};
     document.addEventListener('keydown', (e) => keys[e.code] = true);
     document.addEventListener('keyup', (e) => keys[e.code] = false);
 
+    function bindBtn(id, code) {
+      const btn = document.getElementById(id);
+      btn.addEventListener('pointerdown', (e) => { e.stopPropagation(); keys[code] = true; });
+      btn.addEventListener('pointerup', () => keys[code] = false);
+      btn.addEventListener('pointerleave', () => keys[code] = false);
+    }
+    bindBtn('btn-fwd', 'KeyW');
+    bindBtn('btn-back', 'KeyS');
+    bindBtn('btn-left', 'KeyA');
+    bindBtn('btn-right', 'KeyD');
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
     const clock = new THREE.Clock();
     function animate() {
       requestAnimationFrame(animate);
-      if (controls.isLocked) {
-        const speed = 5.0 * clock.getDelta();
-        if (keys['KeyW']) controls.moveForward(speed);
-        if (keys['KeyS']) controls.moveForward(-speed);
-        if (keys['KeyA']) controls.moveRight(-speed);
-        if (keys['KeyD']) controls.moveRight(speed);
-        if (keys['KeyE']) camera.position.y += speed;
-        if (keys['KeyQ']) camera.position.y -= speed;
-      } else { clock.getDelta(); }
+      const speed = 6.0 * clock.getDelta();
+      if (keys['KeyW'] || keys['ArrowUp']) controls.moveForward(speed);
+      if (keys['KeyS'] || keys['ArrowDown']) controls.moveForward(-speed);
+      if (keys['KeyA'] || keys['ArrowLeft']) controls.moveRight(-speed);
+      if (keys['KeyD'] || keys['ArrowRight']) controls.moveRight(speed);
+      if (keys['KeyE']) camera.position.y += speed;
+      if (keys['KeyQ']) camera.position.y -= speed;
       renderer.render(scene, camera);
     }
     animate();
